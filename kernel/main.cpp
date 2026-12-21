@@ -23,6 +23,7 @@
 #include "darwin.h"
 #include "device_id.h"
 #include "diskimage.h"
+#include "fairplay.h"
 #include "fileport.h"
 #include "sensors.h"
 #include "gpu.h"
@@ -258,6 +259,7 @@ int main(int argc, char** argv) {
   threads::qos_nice_init();
   if (scratch) path::set_shm_parent(scratch);
   path::set_root(root);
+  proc::load_inject_conf();
   if (bluetooth::socket_path) {
     // Keep the idle VM fallback for other roots or a developer's own transport.
     const auto& model = identity::get();
@@ -408,5 +410,22 @@ int main(int argc, char** argv) {
   int gargc = 0;
   for (int k = i; k < argc && gargc < 63; ++k) gargv[gargc++] = argv[k];
   gargv[gargc] = nullptr;
+  std::string inject_libs = proc::match_guest_inject_dylibs(program);
+  std::string fp_libs;
+  if (fairplay::find_dyld_inject(program, &fp_libs) && !fp_libs.empty())
+    inject_libs = proc::merge_dyld_insert(inject_libs, fp_libs);
+  if (!inject_libs.empty()) {
+    const std::string dyld_var = "DYLD_INSERT_LIBRARIES=" + inject_libs;
+    const char* extra[4];
+    int nextra = 0;
+    extra[nextra++] = dyld_var.c_str();
+    if (fp_libs.find("libhakios-store.dylib") != std::string::npos) {
+      extra[nextra++] = "HAKIOS_GRANT_ACCOUNT_ACCESS=1";
+      extra[nextra++] = "HAKIOS_BYPASS_ACCOUNT_FILTER=1";
+      extra[nextra++] = "HAKIOS_FEED_LOCAL_ACCOUNT=1";
+    }
+    char** merged = proc::build_merged_env(envs, extra, nextra);
+    proc::exec_image(program, program, gargv, merged);
+  }
   proc::exec_image(program, program, gargv, envs);
 }

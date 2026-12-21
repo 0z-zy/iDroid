@@ -40,6 +40,7 @@ namespace iosurface { void port_gone(uint32_t) {} }
 namespace trap {
 void necp_duplicated(int, int, bool, bool) {}
 void net_fd_closed(int fd) { bluetooth::audio::closed(fd); }
+uint32_t voucher_receive_persona(uint32_t p) { return p; }
 bool copy_in(void* to, uint64_t from, size_t size) {
   if (!from) return false;
   memcpy(to, reinterpret_cast<void*>(from), size);

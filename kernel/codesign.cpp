@@ -17,6 +17,7 @@
 
 #include "codesign_parse.h"
 #include "darwin.h"
+#include "fairplay.h"
 #include "lock.h"
 #include "log.h"
 #include "path.h"
@@ -449,6 +450,10 @@ Sys csops(Ctx&, const uint64_t* a, bool with_audit_token) {
         const Sig* s = sig_of(gpath, &img, &open_err);
         if (!s) return Sys::fail(d::err(open_err ? open_err : EIO));
         flags = codesign_parse::status_flags_for(gpath, s->parsed);
+      }
+      if (proc::injected(target_pid)) flags &= ~(0x800u | 0x2000u);
+      if (fairplay::find_dyld_inject(gpath, nullptr) || getenv("IDROID_ALLOW_DYLD_INSERT")) {
+        flags = (flags & ~(0x800u | 0x2000u)) | 0x4u;
       }
       if (uaddr == 0 && usize == 0) return Sys::ok();
       if (usize < 4) return Sys::fail(d::ERANGE_);

@@ -12,6 +12,9 @@
 
 namespace idroid {
 bool guest_signal_is_caught(int) { return false; }
+namespace fairplay {
+bool find_dyld_inject(const char*, std::string*) { return false; }
+}
 }
 
 namespace p = idroid::proc;
